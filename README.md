@@ -1,5 +1,7 @@
 # Elvesora Domain Lookup for PHP
 
+**Upgrading to 2.0.0.** The API moved to `https://www.elvesora.com`. Remove any old base URL override. `remaining` and `limit` are now nullable and stay null, because the API no longer returns balances.
+
 A framework-independent PHP client for resolving a company name to its official domain with the [Elvesora Company Domain Lookup API](https://www.elvesora.com/products/domain-lookup).
 
 ## Requirements
@@ -68,7 +70,7 @@ echo $health->status; // ok
 - `domain`, `found`, `confidence`, and `isLive`
 - `linkedinUrl`, `industry`, `subIndustry`, and `sector`
 - `reasons`, `lowerReasons`, and `cached`
-- `remaining` and `limit` for subscription usage
+- `remaining` and `limit`, null when the API does not return them
 - `requestId` for support and trace correlation
 
 Use `$result->toArray()` or `json_encode($result)` when an array or JSON payload is more convenient.
@@ -92,8 +94,7 @@ try {
     // The API returned HTTP 422 validation errors.
     $errors = $exception->errors();
 } catch (UsageLimitException $exception) {
-    $limit = $exception->limit();
-    $remaining = $exception->remaining();
+    // The team has no credits left. Do not retry until credits are added.
 } catch (DomainLookupException $exception) {
     if ($exception->retryable) {
         $retryAfter = $exception->retryAfter;
@@ -110,8 +111,8 @@ try {
 | `\InvalidArgumentException` | Empty or invalid local configuration, lookup input, or request ID; no HTTP request is sent. |
 | `AuthenticationException` | The API returns HTTP 401 for an invalid or revoked key. |
 | `ValidationException` | The API returns HTTP 422. Use `errors()` for field-level validation messages. |
-| `UsageLimitException` | The API returns HTTP 429. Use `limit()` and `remaining()` for available quota metadata. |
-| `ApiException` | The API returns another non-success HTTP response. |
+| `UsageLimitException` | The API returns HTTP 429 because the team does not have enough credits. `limit()` and `remaining()` return null when the API does not send them. |
+| `ApiException` | The API returns another non-success HTTP response. HTTP 429 with `errorType` `rate_limited` is temporary: `retryable` is true and `retryAfter` holds the delay in seconds. |
 | `InvalidResponseException` | The API response is not valid JSON, is not a JSON object, or violates the expected result contract. |
 | `TransportException` | The HTTP client cannot complete the request because of a connection, DNS, TLS, or similar transport failure. |
 
@@ -122,14 +123,14 @@ All SDK exceptions extend `DomainLookupException`. It exposes readonly `statusCo
 ```php
 $client = new Client(
     apiKey: $apiKey,
-    baseUrl: 'https://prospecting.elvesora.com/api',
+    baseUrl: 'https://www.elvesora.com/api',
     timeout: 100,
     connectTimeout: 10,
     userAgent: 'MyApplication/1.0',
 );
 ```
 
-The default customer endpoint is `https://prospecting.elvesora.com/api/prospecting/company`. HTTP and HTTPS custom base URLs are accepted so local and test environments can use the same client.
+The default customer endpoint is `https://www.elvesora.com/api/prospecting/company`. HTTP and HTTPS custom base URLs are accepted so local and test environments can use the same client.
 
 Timeout values are seconds and must be greater than zero. `connectTimeout` is capped internally at the total `timeout`. A custom base URL must be an absolute HTTP or HTTPS URL with a host and cannot contain embedded credentials, a query string, or a fragment. The user agent must be a non-empty string.
 
@@ -149,7 +150,7 @@ A custom request ID must be 8 to 128 characters and may contain only letters, nu
 
 ## Retries and credits
 
-The client does not retry automatically. Local validation failures do not reach the API and consume no credit. After an authenticated lookup passes the usage-limit check, completed matches, no-match results, cached results, server-side validation errors, and retryable 502 or 503 responses consume one credit. A request blocked with HTTP 429 consumes no credit. `X-Request-Id` is a tracing value rather than an idempotency key; inspect `retryable` and `retryAfter`, then make any retry decision explicitly.
+The client does not retry automatically. A completed lookup costs 20 credits, including a cached match or a no-match result. An error response releases the reservation. If the connection drops before you receive a response, check the request before retrying. The request ID does not prevent duplicate charges.
 
 ## Development
 

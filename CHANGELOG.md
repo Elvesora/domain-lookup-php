@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0] - Unreleased
+
+### Changed
+
+- **Breaking:** API requests go to https://www.elvesora.com. Remove any override with the old address.
+- **Breaking:** `remaining` and `limit` on `DomainLookupResult` are nullable. The API no longer returns balances, so they are null. Values that are present must still be non-negative integers.
+
+### Fixed
+
+- A temporary provider rate limit (HTTP 429, `rate_limited`) throws a retryable `ApiException` instead of `UsageLimitException`.
+
 ## [1.0.0] - 2026-08-01
 
 ### Added

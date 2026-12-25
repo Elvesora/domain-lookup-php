@@ -29,8 +29,8 @@ final class DomainLookupResult implements JsonSerializable
         public readonly array $lowerReasons,
         public readonly bool $cached,
         public readonly bool $found,
-        public readonly int $remaining,
-        public readonly int $limit,
+        public readonly ?int $remaining,
+        public readonly ?int $limit,
         public readonly ?string $requestId,
         private readonly array $raw,
     ) {
@@ -84,7 +84,10 @@ final class DomainLookupResult implements JsonSerializable
 
         $remaining = $data['remaining'] ?? null;
         $limit = $data['limit'] ?? null;
-        if (!is_int($remaining) || $remaining < 0 || !is_int($limit) || $limit < 0) {
+        if (
+            (array_key_exists('remaining', $data) && (!is_int($remaining) || $remaining < 0))
+            || (array_key_exists('limit', $data) && (!is_int($limit) || $limit < 0))
+        ) {
             throw self::invalid('The response quota fields must be non-negative integers.', $data, $requestId);
         }
 

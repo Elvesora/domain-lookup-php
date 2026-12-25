@@ -27,6 +27,17 @@ use Psr\Http\Message\RequestInterface;
 
 final class ClientTest extends TestCase
 {
+    public function testCompletedLookupsWithoutQuotaFields(): void
+    {
+        foreach ([$this->foundResponse(), $this->notFoundResponse()] as $payload) {
+            unset($payload['limit'], $payload['remaining']);
+            $result = \Elvesora\DomainLookup\DomainLookupResult::fromArray($payload);
+            self::assertNull($result->remaining);
+            self::assertNull($result->limit);
+            self::assertSame($payload, $result->toArray());
+        }
+    }
+
     public function test_it_sends_the_customer_api_contract_and_maps_a_found_result(): void
     {
         $history = new HistoryContainer();
@@ -177,6 +188,29 @@ final class ClientTest extends TestCase
             self::assertSame(0, $exception->remaining());
             self::assertSame(120, $exception->retryAfter);
             self::assertFalse($exception->retryable);
+        }
+    }
+
+    public function test_a_provider_rate_limit_is_retryable(): void
+    {
+        $history = new HistoryContainer();
+        $client = $this->client([
+            $this->jsonResponse(429, [
+                'success' => false,
+                'message' => 'Domain lookup provider is temporarily rate limited. Please retry shortly.',
+                'error_type' => 'rate_limited',
+                'retryable' => true,
+                'retry_after' => 60,
+            ]),
+        ], $history);
+
+        try {
+            $client->lookup('Acme');
+            self::fail('Expected a retryable API exception.');
+        } catch (ApiException $exception) {
+            self::assertSame('rate_limited', $exception->errorType);
+            self::assertTrue($exception->retryable);
+            self::assertSame(60, $exception->retryAfter);
         }
     }
 

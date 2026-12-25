@@ -20,7 +20,7 @@ use Psr\Http\Message\ResponseInterface;
 
 final class Client implements DomainLookupClientInterface
 {
-    public const DEFAULT_BASE_URL = 'https://prospecting.elvesora.com/api';
+    public const DEFAULT_BASE_URL = 'https://www.elvesora.com/api';
 
     public const LOOKUP_PATH = '/prospecting/company';
 
@@ -256,7 +256,8 @@ final class Client implements DomainLookupClientInterface
             );
         }
 
-        if ($statusCode === 429) {
+        // A provider rate limit is temporary and is not a lack of credits.
+        if ($statusCode === 429 && ($data['error_type'] ?? null) !== 'rate_limited') {
             throw new UsageLimitException(
                 message: $message,
                 statusCode: $statusCode,
